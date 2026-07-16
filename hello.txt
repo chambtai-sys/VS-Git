@@ -1,0 +1,2 @@
+Hello VS Git!
+This is a beta platform test run.

@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VS Git IDE [BETA]</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['Fira Code', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #1e1e1e;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #424242;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #4f4f4f;
+    }
+    body {
+      background-color: #181818;
+      color: #cccccc;
+      overflow: hidden;
+    }
+    .vscode-activity-bar {
+      background-color: #181818;
+      border-right: 1px solid #2b2b2b;
+    }
+    .vscode-sidebar {
+      background-color: #252526;
+      border-right: 1px solid #2b2b2b;
+    }
+    .vscode-editor-pane {
+      background-color: #1e1e1e;
+    }
+    .vscode-terminal {
+      background-color: #1e1e1e;
+      border-top: 1px solid #2b2b2b;
+    }
+    .vscode-tab {
+      background-color: #2d2d2d;
+      border-right: 1px solid #252526;
+    }
+    .vscode-tab.active {
+      background-color: #1e1e1e;
+      border-top: 2px solid #007acc;
+      color: #ffffff;
+    }
+    .diff-addition {
+      background-color: rgba(35, 134, 54, 0.2);
+      color: #7ee787;
+    }
+    .diff-deletion {
+      background-color: rgba(248, 81, 73, 0.2);
+      color: #ff7b72;
+    }
+    .diff-header {
+      background-color: rgba(56, 139, 253, 0.15);
+      color: #79c0ff;
+    }
+  </style>
+</head>
+<body class="h-full flex flex-col font-sans antialiased text-sm select-none">
+
+  <!-- Header / Top Bar -->
+  <header class="h-12 bg-[#181818] border-b border-[#2b2b2b] flex items-center justify-between px-4 shrink-0">
+    <div class="flex items-center space-x-3">
+      <i class="fa-brands fa-git-alt text-2xl text-[#f14e32]"></i>
+      <span class="font-bold text-white tracking-wider flex items-center space-x-2">
+        <span>VS GIT</span>
+        <span class="px-1.5 py-0.5 text-[10px] bg-[#f14e32] text-white rounded font-mono font-bold leading-none uppercase">Beta</span>
+      </span>
+    </div>
+
+    <!-- Mini ASCII logo in top-bar -->
+    <pre class="hidden md:block font-mono text-[6px] text-gray-500 leading-none mr-4">
+ __      __ _____    _____  _  _
+ \ \    / // ____|  / ____|(_)| |
+  \ \  / /| (___   | |  __  _ | |_
+   \ \/ /  \___ \  | | |_ || || __|
+    \  /   ____) | | |__| || || |_
+     \/   |_____/   \_____||_| \__|  [BETA]
+    </pre>
+
+    <div class="flex items-center space-x-3 text-xs">
+      <span class="text-gray-400"><i class="fa-solid fa-code-branch mr-1 text-[#007acc]"></i> <span id="current-branch">main</span></span>
+      <span class="text-gray-500">|</span>
+      <button onclick="refreshAll()" class="hover:text-white px-2 py-1 rounded bg-[#2d2d2d] border border-[#3e3e3e] transition flex items-center space-x-1">
+        <i class="fa-solid fa-sync-alt" id="refresh-icon"></i>
+        <span>Refresh</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main IDE Workspace -->
+  <div class="flex-1 flex overflow-hidden">
+
+    <!-- Activity Bar (Icons) -->
+    <div class="w-12 vscode-activity-bar flex flex-col items-center justify-between py-4 shrink-0">
+      <div class="flex flex-col space-y-4">
+        <button id="btn-tab-explorer" onclick="switchSidebarTab('explorer')" class="w-10 h-10 rounded flex items-center justify-center text-white bg-[#2d2d2d] hover:bg-[#333333] transition" title="File Explorer">
+          <i class="fa-regular fa-file-code text-xl"></i>
+        </button>
+        <button id="btn-tab-git" onclick="switchSidebarTab('git')" class="w-10 h-10 rounded flex items-center justify-center text-gray-400 hover:text-white hover:bg-[#2d2d2d] relative transition" title="Source Control (Git)">
+          <i class="fa-solid fa-code-branch text-xl"></i>
+          <span id="git-badge" class="absolute top-1 right-1 bg-[#007acc] text-white text-[9px] font-bold px-1 rounded-full hidden">0</span>
+        </button>
+        <button id="btn-tab-log" onclick="switchSidebarTab('log')" class="w-10 h-10 rounded flex items-center justify-center text-gray-400 hover:text-white hover:bg-[#2d2d2d] transition" title="Git Log History">
+          <i class="fa-solid fa-history text-xl"></i>
+        </button>
+      </div>
+      <div class="flex flex-col space-y-4 text-gray-400">
+        <a href="https://github.com" target="_blank" class="hover:text-white"><i class="fa-brands fa-github text-xl"></i></a>
+        <button onclick="showSettings()" class="hover:text-white"><i class="fa-solid fa-cog text-xl"></i></button>
+      </div>
+    </div>
+
+    <!-- Sidebar Panel -->
+    <aside class="w-72 vscode-sidebar flex flex-col shrink-0 overflow-hidden">
+
+      <!-- Explorer Section -->
+      <div id="sidebar-explorer" class="flex-1 flex flex-col h-full">
+        <div class="p-3 border-b border-[#2b2b2b] flex items-center justify-between">
+          <span class="font-bold text-gray-300 uppercase text-xs tracking-wider">Workspace Files</span>
+          <button onclick="createNewFilePrompt()" class="text-gray-400 hover:text-white" title="New File">
+            <i class="fa-solid fa-file-circle-plus text-base"></i>
+          </button>
+        </div>
+        <div class="flex-1 overflow-y-auto p-2 space-y-1" id="file-list">
+          <!-- Files list populated dynamically -->
+          <div class="text-gray-500 italic p-2">Loading workspace...</div>
+        </div>
+      </div>
+
+      <!-- Git / Source Control Section -->
+      <div id="sidebar-git" class="flex-1 flex flex-col h-full hidden">
+        <div class="p-3 border-b border-[#2b2b2b]">
+          <span class="font-bold text-gray-300 uppercase text-xs tracking-wider block mb-3">Source Control</span>
+
+          <!-- Commit Panel integrated into Sidebar -->
+          <div class="bg-[#1e1e1e] p-2.5 rounded border border-[#2b2b2b] space-y-2">
+            <textarea id="commit-msg" rows="3" class="w-full bg-[#2d2d2d] text-white placeholder-gray-500 rounded p-1.5 text-xs outline-none focus:ring-1 focus:ring-[#007acc] resize-none" placeholder="Commit message (Ctrl+Enter to commit)..."></textarea>
+            <button onclick="commitChanges()" class="w-full py-1.5 bg-[#007acc] hover:bg-[#0062a3] text-white font-medium rounded transition flex items-center justify-center space-x-1.5 text-xs">
+              <i class="fa-solid fa-check"></i>
+              <span>Commit Staged</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-2 space-y-4">
+          <!-- Staged Changes -->
+          <div>
+            <div class="flex items-center justify-between text-xs font-semibold text-gray-400 uppercase px-1 mb-1">
+              <span>Staged Changes</span>
+              <span id="staged-count" class="bg-[#2d2d2d] px-1.5 py-0.2 rounded text-[10px]">0</span>
+            </div>
+            <div id="git-staged-list" class="space-y-0.5 text-xs">
+              <div class="text-gray-500 italic px-2 py-1">No staged changes</div>
+            </div>
+          </div>
+
+          <!-- Unstaged Changes / Untracked -->
+          <div>
+            <div class="flex items-center justify-between text-xs font-semibold text-gray-400 uppercase px-1 mb-1">
+              <span>Changes / Untracked</span>
+              <div class="flex items-center space-x-2">
+                <button onclick="stageAllChanges()" class="text-[#8e8e8e] hover:text-white" title="Stage All">
+                  <i class="fa-solid fa-plus-double"></i> Stage All
+                </button>
+                <span id="unstaged-count" class="bg-[#2d2d2d] px-1.5 py-0.2 rounded text-[10px]">0</span>
+              </div>
+            </div>
+            <div id="git-unstaged-list" class="space-y-0.5 text-xs">
+              <div class="text-gray-500 italic px-2 py-1">No modifications</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Git Log History Section -->
+      <div id="sidebar-log" class="flex-1 flex flex-col h-full hidden">
+        <div class="p-3 border-b border-[#2b2b2b]">
+          <span class="font-bold text-gray-300 uppercase text-xs tracking-wider">Commit History</span>
+        </div>
+        <div class="flex-1 overflow-y-auto p-2 space-y-2" id="git-log-list">
+          <div class="text-gray-500 italic p-2">No commits yet.</div>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- Main Workspace Pane (Editor and Terminal) -->
+    <main class="flex-1 flex flex-col overflow-hidden vscode-editor-pane">
+
+      <!-- Editor Header / Tabs -->
+      <div class="h-9 bg-[#252526] border-b border-[#2b2b2b] flex items-center justify-between overflow-x-auto shrink-0" id="editor-tabs-container">
+        <div class="flex h-full" id="editor-tabs">
+          <!-- Active file tab -->
+          <div class="vscode-tab active px-4 h-full flex items-center text-xs text-gray-300">
+            <span class="italic text-gray-400">Welcome to VS Git</span>
+          </div>
+        </div>
+        <div class="px-4 text-xs text-gray-500" id="tab-actions">
+          <!-- Save button or status -->
+        </div>
+      </div>
+
+      <!-- Editor Content Area -->
+      <div class="flex-1 relative flex flex-col overflow-hidden">
+
+        <!-- Welcome Splash Screen (Visible when no file is active) -->
+        <div id="welcome-pane" class="absolute inset-0 flex flex-col items-center justify-center bg-[#1e1e1e] z-10 p-6 text-center">
+          <!-- Beautiful ASCII Logo centered -->
+          <pre class="font-mono text-xs text-[#007acc] leading-relaxed mb-6 select-text overflow-auto max-w-full bg-[#181818] p-4 rounded border border-[#2b2b2b]">
+ __      __ _____    _____  _  _
+ \ \    / // ____|  / ____|(_)| |
+  \ \  / /| (___   | |  __  _ | |_
+   \ \/ /  \___ \  | | |_ || || __|
+    \  /   ____) | | |__| || || |_
+     \/   |_____/   \_____||_| \__|  [BETA]
+          </pre>
+          <h2 class="text-xl font-bold text-white mb-2">Welcome to VS Git IDE</h2>
+          <p class="text-gray-400 max-w-md text-xs mb-6">
+            A fully featured web-based Git client designed for interactive visualizing, editing, staging, and committing. Create files, write code, diff changes line-by-line, and run custom Git commands in real-time.
+          </p>
+          <div class="grid grid-cols-2 gap-3 text-left text-xs max-w-sm">
+            <div class="bg-[#252526] p-2.5 rounded border border-[#2b2b2b]">
+              <div class="font-semibold text-white mb-1"><i class="fa-regular fa-file-code mr-1.5 text-[#007acc]"></i> Explorer</div>
+              <span class="text-gray-400">Manage, create and edit workspace files.</span>
+            </div>
+            <div class="bg-[#252526] p-2.5 rounded border border-[#2b2b2b]">
+              <div class="font-semibold text-white mb-1"><i class="fa-solid fa-code-branch mr-1.5 text-[#f14e32]"></i> Source Control</div>
+              <span class="text-gray-400">Stage modifications, unstage, and commit.</span>
+            </div>
+            <div class="bg-[#252526] p-2.5 rounded border border-[#2b2b2b]">
+              <div class="font-semibold text-white mb-1"><i class="fa-solid fa-history mr-1.5 text-yellow-500"></i> History</div>
+              <span class="text-gray-400">Browse commit history log effortlessly.</span>
+            </div>
+            <div class="bg-[#252526] p-2.5 rounded border border-[#2b2b2b]">
+              <div class="font-semibold text-white mb-1"><i class="fa-solid fa-terminal mr-1.5 text-green-500"></i> Terminal CLI</div>
+              <span class="text-gray-400">Run manual Git commands directly.</span>
+            </div>
+          </div>
+          <div class="mt-6 text-gray-500 text-xs">
+            Select a file from the sidebar explorer or make changes to get started.
+          </div>
+        </div>
+
+        <!-- Normal Text / Code Editor Pane -->
+        <div id="editor-pane" class="flex-1 flex flex-col hidden h-full">
+          <!-- Textarea-based editor styled elegantly as a replacement for Monaco (extremely fast, compatible, offline, and reliable) -->
+          <div class="flex-1 flex overflow-hidden">
+            <!-- Line numbers decoration -->
+            <div id="line-numbers" class="w-12 bg-[#1c1c1c] text-gray-600 font-mono text-xs py-3 text-right pr-2 select-none leading-relaxed">
+              1
+            </div>
+            <textarea id="editor-textarea" class="flex-1 bg-[#1e1e1e] text-gray-100 font-mono text-xs p-3 outline-none resize-none leading-relaxed overflow-y-auto whitespace-pre" placeholder="Start typing..."></textarea>
+          </div>
+          <!-- Action bar -->
+          <div class="h-10 bg-[#252526] border-t border-[#2b2b2b] px-4 flex items-center justify-between shrink-0">
+            <span class="text-xs text-gray-400" id="editor-file-info">Editing: file.js</span>
+            <div class="flex items-center space-x-2">
+              <button onclick="closeCurrentFile()" class="px-3 py-1 text-xs hover:bg-[#333] border border-[#3e3e3e] text-gray-300 rounded transition">Cancel</button>
+              <button onclick="saveCurrentFile()" class="px-3 py-1 text-xs bg-[#007acc] hover:bg-[#0062a3] text-white font-medium rounded transition flex items-center space-x-1">
+                <i class="fa-solid fa-save"></i>
+                <span>Save Changes</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Diff Viewer Pane -->
+        <div id="diff-pane" class="flex-1 flex flex-col hidden h-full">
+          <div class="flex-1 overflow-y-auto p-4 bg-[#181818] font-mono text-xs whitespace-pre" id="diff-content">
+            <!-- Rendered beautiful line-by-line colored diff -->
+          </div>
+          <div class="h-10 bg-[#252526] border-t border-[#2b2b2b] px-4 flex items-center justify-between shrink-0">
+            <span class="text-xs text-gray-400" id="diff-file-info">Diff: file.js</span>
+            <div class="flex items-center space-x-2" id="diff-action-buttons">
+              <!-- Dynamically populated buttons e.g. Stage File, Restore File -->
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Integrated Git Terminal / Console CLI -->
+      <section class="h-48 vscode-terminal flex flex-col shrink-0 overflow-hidden">
+        <div class="h-8 bg-[#252526] border-b border-[#2b2b2b] px-4 flex items-center justify-between">
+          <div class="flex items-center space-x-4">
+            <span class="font-bold text-gray-300 uppercase text-[11px] tracking-wider flex items-center">
+              <i class="fa-solid fa-terminal mr-2 text-green-500"></i> VS Git Console
+            </span>
+          </div>
+          <button onclick="clearTerminal()" class="text-gray-400 hover:text-white" title="Clear Console">
+            <i class="fa-solid fa-trash-can text-xs"></i>
+          </button>
+        </div>
+
+        <!-- Terminal Output -->
+        <div class="flex-1 overflow-y-auto p-3 font-mono text-xs text-[#859900]" id="terminal-output">
+          <div class="text-gray-400">Welcome to the interactive VS Git Console. Run custom git commands directly.</div>
+          <div class="text-gray-500 italic">E.g., try 'git branch' or 'git status'</div>
+        </div>
+
+        <!-- Terminal Input Line -->
+        <div class="h-10 bg-[#151515] px-3 flex items-center space-x-2 border-t border-[#2b2b2b] shrink-0">
+          <span class="font-mono text-green-500 font-bold">$ git</span>
+          <input type="text" id="terminal-input" class="flex-1 bg-transparent text-white font-mono text-xs outline-none" placeholder="log --oneline / branch / diff --staged ... (Press Enter)" onkeydown="if(event.key === 'Enter') executeGitCommand()">
+          <button onclick="executeGitCommand()" class="px-2.5 py-1 text-xs bg-[#2d2d2d] hover:bg-[#3d3d3d] rounded text-gray-300 font-mono">Run</button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Footer status bar -->
+  <footer class="h-6 bg-[#007acc] text-white px-4 flex items-center justify-between text-xs shrink-0 select-none">
+    <div class="flex items-center space-x-4">
+      <span><i class="fa-solid fa-code-branch mr-1"></i> VS Git Beta Platform</span>
+      <span class="text-blue-200">|</span>
+      <span id="statusBarMsg">Connected to local workspace</span>
+    </div>
+    <div class="flex items-center space-x-3 text-blue-100">
+      <span>UTF-8</span>
+      <span>Javascript</span>
+      <span><i class="fa-solid fa-circle-check text-green-300"></i> Ready</span>
+    </div>
+  </footer>
+
+  <!-- App Main Javascript Logic -->
+  <script src="/app.js"></script>
+</body>
+</html>
